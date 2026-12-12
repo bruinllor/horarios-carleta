@@ -1,27 +1,40 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {
-    getDatabase,
-    ref,
-    set,
-    onValue
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
 /* =========================
-   CONFIGURACIÓN DE FIREBASE
+   ALMACENAMIENTO LOCAL (sustituye a Firebase)
+   Los datos se guardan en el navegador (localStorage).
+   Las funciones ref / set / onValue imitan a las de Firebase,
+   así el resto del código no necesita cambios.
    ========================= */
 
-const firebaseConfig = {
-    apiKey: "AIzaSyDNLanoPTp76LIVO_CiiT3CZvlz6C0mNAk",
-    authDomain: "horarios-42998.firebaseapp.com",
-    databaseURL: "https://horarios-42998-default-rtdb.firebaseio.com",
-    projectId: "horarios-42998",
-    storageBucket: "horarios-42998.firebasestorage.app",
-    messagingSenderId: "823146395738",
-    appId: "1:823146395738:web:3d6255ab3999b618270063"
-};
+const PREFIJO_LOCAL = "datosLocales_";
 
-const appFirebase = initializeApp(firebaseConfig);
-const db = getDatabase(appFirebase);
+const db = null;
+
+function ref(_db, nodo) {
+    return nodo;
+}
+
+function set(nodo, valor) {
+    try {
+        localStorage.setItem(PREFIJO_LOCAL + nodo, JSON.stringify(valor));
+        return Promise.resolve();
+    } catch (error) {
+        return Promise.reject(error);
+    }
+}
+
+function onValue(nodo, alCambiar) {
+    let valor = null;
+    try {
+        const texto = localStorage.getItem(PREFIJO_LOCAL + nodo);
+        valor = texto ? JSON.parse(texto) : null;
+    } catch (error) {
+        valor = null;
+    }
+    setTimeout(function () {
+        alCambiar({ val: function () { return valor; } });
+    }, 0);
+}
+
 const horariosRef = ref(db, "horarios");
 const asignaturasRef = ref(db, "asignaturas");
 
@@ -74,17 +87,17 @@ const nombresMeses = [
 ];
 
 /* =========================
-   GUARDAR Y ESCUCHAR DATOS (FIREBASE)
+   GUARDAR Y ESCUCHAR DATOS
    ========================= */
 
 function guardarDatos() {
-    // Nunca se guarda hasta haber leído antes lo que hay en Firebase (evita pisar los datos con una lista vacía)
+    // Nunca se guarda hasta haber leído antes lo que hay guardado (evita pisar los datos con una lista vacía)
     if (!horariosCargados) {
         console.warn("Guardado cancelado: los eventos todavía no se han cargado.");
         return;
     }
     set(horariosRef, horarios).catch(function (error) {
-        console.error("Error al guardar en Firebase:", error);
+        console.error("Error al guardar:", error);
     });
 }
 
@@ -103,7 +116,7 @@ function escucharDatos() {
 
         mostrarCalendario();
     }, function (error) {
-        console.error("Error al leer de Firebase:", error);
+        console.error("Error al leer:", error);
     });
 }
 
@@ -1069,7 +1082,7 @@ const progresoAsignaturaInput = document.getElementById("progresoAsignatura");
 const valorProgresoAsignatura = document.getElementById("valorProgresoAsignatura");
 
 /* =========================
-   GUARDAR Y ESCUCHAR TABLERO (FIREBASE)
+   GUARDAR Y ESCUCHAR TABLERO
    ========================= */
 
 function guardarTablero() {
@@ -1078,7 +1091,7 @@ function guardarTablero() {
         return;
     }
     set(asignaturasRef, asignaturas).catch(function (error) {
-        console.error("Error al guardar el tablero en Firebase:", error);
+        console.error("Error al guardar el tablero:", error);
     });
 }
 
@@ -1097,7 +1110,7 @@ function escucharTablero() {
 
         mostrarTablero();
     }, function (error) {
-        console.error("Error al leer el tablero de Firebase:", error);
+        console.error("Error al leer el tablero:", error);
     });
 }
 
@@ -1410,7 +1423,7 @@ function limpiarLineaTema(texto) {
 function normalizarLista(datos) {
     const lista = !datos ? [] : (Array.isArray(datos) ? datos : Object.values(datos));
 
-    // Firebase no guarda arrays vacíos: si no hay temas/exámenes, el campo llega sin definir
+    // Si no hay temas/exámenes, el campo puede llegar sin definir
     function aArray(x) {
         if (!x) return [];
         return (Array.isArray(x) ? x : Object.values(x)).filter(Boolean);
@@ -1480,7 +1493,7 @@ function conectarEdicionTexto(input, alGuardar) {
     });
 }
 
-/* Crea una lista completa (datos en Firebase, tarjetas, modal y barra de arriba) */
+/* Crea una lista completa (datos guardados, tarjetas, modal y barra de arriba) */
 function crearLista(config) {
     const listaRef = ref(db, config.nodo);
     const m = config.modal;
@@ -1519,17 +1532,17 @@ function crearLista(config) {
         mostrar();
     }
 
-    /* ---------- Firebase ---------- */
+    /* ---------- Guardado ---------- */
 
     function guardar() {
-        // Nunca se guarda hasta haber leído antes lo que hay en Firebase
+        // Nunca se guarda hasta haber leído antes lo que hay guardado
         if (!cargado) {
             console.warn("Guardado cancelado: " + config.nodo + " todavía no se ha cargado.");
             return;
         }
 
         set(listaRef, datos).catch(function (error) {
-            console.error("Error al guardar " + config.nodo + " en Firebase:", error);
+            console.error("Error al guardar " + config.nodo + ":", error);
         });
     }
 
@@ -1556,11 +1569,11 @@ function crearLista(config) {
 
             mostrar();
         }, function (error) {
-            console.error("Error al leer " + config.nodo + " de Firebase:", error);
+            console.error("Error al leer " + config.nodo + ":", error);
             contenedor.innerHTML = "";
             const aviso = document.createElement("p");
             aviso.className = "lista-vacia";
-            aviso.textContent = "No se pudo leer (" + (error && error.code ? error.code : "error") + "). Revisa las reglas de Firebase.";
+            aviso.textContent = "No se pudo leer (" + (error && error.code ? error.code : "error") + ").";
             contenedor.appendChild(aviso);
         });
     }
